@@ -16,7 +16,7 @@ export default function NewBacktestPage() {
 
   const [strategyId, setStrategyId] = useState('')
   const [params, setParams] = useState<Record<string, number>>({})
-  const [symbol, setSymbol] = useState('AAPL')
+  const [symbols, setSymbols] = useState<string[]>(['AAPL'])
   const [startDate, setStartDate] = useState('2015-01-01')
   const [endDate, setEndDate] = useState('2024-12-31')
   const [initialCapital, setInitialCapital] = useState(100000)
@@ -25,6 +25,13 @@ export default function NewBacktestPage() {
   const [error, setError] = useState<string | null>(null)
 
   const selected: Strategy | undefined = strategies.data?.find((s) => s.id === strategyId)
+
+  // The engine catalog declares each strategy's universe size; the form renders
+  // a single dropdown for single-symbol strategies and a multi-select otherwise.
+  const minSymbols = selected?.min_symbols ?? 1
+  const maxSymbols = selected?.max_symbols ?? 1
+  const isMulti = maxSymbols > 1
+  const symbolCountValid = symbols.length >= minSymbols && symbols.length <= maxSymbols
 
   // Default the form to the first strategy and its default params.
   useEffect(() => {
@@ -37,6 +44,22 @@ export default function NewBacktestPage() {
   function selectStrategy(strategy: Strategy) {
     setStrategyId(strategy.id)
     setParams(Object.fromEntries(strategy.params.map((p) => [p.name, p.default])))
+    // Trim the selection to a single name when moving to a single-symbol
+    // strategy; keep it when moving to a multi-symbol one.
+    const max = strategy.max_symbols ?? 1
+    if (max <= 1) {
+      setSymbols((prev) => (prev.length ? [prev[0]] : ['AAPL']))
+    }
+  }
+
+  function toggleSymbol(sym: string) {
+    setSymbols((prev) =>
+      prev.includes(sym)
+        ? prev.filter((s) => s !== sym)
+        : prev.length < maxSymbols
+          ? [...prev, sym]
+          : prev,
+    )
   }
 
   const submit = useMutation({
@@ -44,7 +67,7 @@ export default function NewBacktestPage() {
       api.submitBacktest({
         strategyId,
         params,
-        symbol,
+        symbols,
         startDate,
         endDate,
         initialCapital,
@@ -123,17 +146,52 @@ export default function NewBacktestPage() {
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
             Market & period
           </h2>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div>
-              <label className="mb-1 block text-sm text-slate-400">Symbol</label>
-              <select value={symbol} onChange={(e) => setSymbol(e.target.value)} className={inputClass}>
+          <div className="mb-4">
+            <label className="mb-1 block text-sm text-slate-400">
+              {isMulti ? 'Symbols' : 'Symbol'}
+              {isMulti && (
+                <span className="ml-1 text-xs text-slate-600">
+                  (pick {minSymbols}–{maxSymbols} · {symbols.length} chosen)
+                </span>
+              )}
+            </label>
+            {isMulti ? (
+              <div className="flex flex-wrap gap-2">
+                {tickers.data?.map((t) => {
+                  const checked = symbols.includes(t.symbol)
+                  const atMax = symbols.length >= maxSymbols
+                  return (
+                    <button
+                      type="button"
+                      key={t.symbol}
+                      disabled={!checked && atMax}
+                      onClick={() => toggleSymbol(t.symbol)}
+                      className={`rounded-md border px-3 py-1.5 text-sm transition-colors ${
+                        checked
+                          ? 'border-emerald-500 bg-emerald-500/10 text-white'
+                          : 'border-slate-700 text-slate-400 hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40'
+                      }`}
+                    >
+                      {t.symbol}
+                    </button>
+                  )
+                })}
+              </div>
+            ) : (
+              <select
+                value={symbols[0] ?? ''}
+                onChange={(e) => setSymbols([e.target.value])}
+                className={inputClass}
+              >
                 {tickers.data?.map((t) => (
                   <option key={t.symbol} value={t.symbol}>
                     {t.symbol}
                   </option>
                 ))}
               </select>
-            </div>
+            )}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-sm text-slate-400">Start date</label>
               <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={inputClass} />
@@ -189,10 +247,17 @@ export default function NewBacktestPage() {
         </section>
 
         {error && <p className="text-sm text-rose-400">{error}</p>}
+        {!symbolCountValid && (
+          <p className="text-sm text-amber-400">
+            {isMulti
+              ? `Select between ${minSymbols} and ${maxSymbols} symbols.`
+              : 'Select a symbol.'}
+          </p>
+        )}
 
         <button
           type="submit"
-          disabled={submit.isPending || !strategyId}
+          disabled={submit.isPending || !strategyId || !symbolCountValid}
           className="w-full rounded-md bg-emerald-600 py-2.5 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
         >
           {submit.isPending ? 'Submitting…' : 'Run backtest'}

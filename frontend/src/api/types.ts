@@ -15,6 +15,10 @@ export interface Strategy {
   id: string
   name: string
   description: string
+  // Universe-size bounds declared by the engine catalog. Optional for
+  // forward-compat; absent means single-symbol (treated as 1/1).
+  min_symbols?: number
+  max_symbols?: number
   params: StrategyParam[]
 }
 
@@ -39,6 +43,7 @@ export interface Metrics {
 }
 
 export interface Trade {
+  symbol: string
   entry_date: string
   exit_date: string
   quantity: number
@@ -49,7 +54,7 @@ export interface Trade {
 }
 
 export interface BacktestResults {
-  symbol: string
+  symbols: string[]
   strategy: { id: string; params: Record<string, number> }
   metrics: Metrics
   equity_curve: [string, number][]
@@ -73,7 +78,7 @@ export interface JobSummary {
   id: string
   strategyId: string
   params: Record<string, number>
-  symbol: string
+  symbols: string[]
   startDate: string
   endDate: string
   status: JobStatus
@@ -86,7 +91,7 @@ export interface JobDetail {
   id: string
   strategyId: string
   params: Record<string, number>
-  symbol: string
+  symbols: string[]
   startDate: string
   endDate: string
   initialCapital: number
@@ -109,7 +114,7 @@ export interface JobPage {
 export interface BacktestRequest {
   strategyId: string
   params: Record<string, number>
-  symbol: string
+  symbols: string[]
   startDate: string
   endDate: string
   initialCapital: number

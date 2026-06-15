@@ -53,7 +53,7 @@ export default function ResultsPage() {
         <div>
           <h1 className="text-xl font-semibold text-white">
             {job.strategyId} <span className="text-slate-500">on</span>{' '}
-            <span className="font-mono">{job.symbol}</span>
+            <span className="font-mono">{job.symbols.join(', ')}</span>
           </h1>
           <p className="mt-1 text-sm text-slate-400">
             {job.startDate} → {job.endDate} · {money(job.initialCapital)} ·{' '}
@@ -141,6 +141,7 @@ export default function ResultsPage() {
               <table className="w-full text-left text-sm">
                 <thead className="sticky top-0 bg-slate-900 text-xs uppercase tracking-wide text-slate-500">
                   <tr>
+                    <th className="px-3 py-2">Symbol</th>
                     <th className="px-3 py-2">Entry</th>
                     <th className="px-3 py-2">Exit</th>
                     <th className="px-3 py-2 text-right">Qty</th>
@@ -153,6 +154,7 @@ export default function ResultsPage() {
                 <tbody className="divide-y divide-slate-800/70 font-mono text-xs">
                   {job.results.trades.map((t, i) => (
                     <tr key={i}>
+                      <td className="px-3 py-2 text-slate-300">{t.symbol}</td>
                       <td className="px-3 py-2">{t.entry_date}</td>
                       <td className="px-3 py-2">{t.exit_date}</td>
                       <td className="px-3 py-2 text-right">{t.quantity}</td>

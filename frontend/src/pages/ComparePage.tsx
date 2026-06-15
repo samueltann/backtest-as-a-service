@@ -30,8 +30,13 @@ export default function ComparePage() {
     .map((q) => q.data)
     .filter((j): j is JobDetail => !!j?.results)
 
-  const label = (job: JobDetail) =>
-    `${job.strategyId} ${job.symbol} (${Object.values(job.params).join('/')})`
+  const label = (job: JobDetail) => {
+    const symbols =
+      job.symbols.length <= 3
+        ? job.symbols.join(',')
+        : `${job.symbols.slice(0, 2).join(',')}+${job.symbols.length - 2}`
+    return `${job.strategyId} ${symbols} (${Object.values(job.params).join('/')})`
+  }
 
   // Merge the equity curves onto one date axis, each normalized by its
   // initial capital so different starting amounts are comparable.

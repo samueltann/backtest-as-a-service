@@ -104,7 +104,9 @@ export default function DashboardPage() {
                         .join(' ')}
                     </div>
                   </td>
-                  <td className="px-3 py-3 font-mono">{job.symbol}</td>
+                  <td className="px-3 py-3 font-mono" title={job.symbols.join(', ')}>
+                    {symbolLabel(job.symbols)}
+                  </td>
                   <td className="px-3 py-3 text-slate-400">
                     {job.startDate} → {job.endDate}
                   </td>
@@ -144,4 +146,10 @@ export default function DashboardPage() {
 function cellColor(value: number | undefined) {
   if (value === undefined) return ''
   return value >= 0 ? 'text-emerald-400' : 'text-rose-400'
+}
+
+/** Compact universe label for narrow table cells; full list goes in the title. */
+function symbolLabel(symbols: string[]) {
+  if (symbols.length <= 3) return symbols.join(', ')
+  return `${symbols.slice(0, 2).join(', ')} +${symbols.length - 2}`
 }
