@@ -20,7 +20,11 @@ Position size is computed against the signal bar's close, but the fill happens a
 
 ## The engine is the single source of truth for the strategy catalog
 
-`backtest-engine --list-strategies` emits machine-readable parameter schemas (name, type, default, min/max). The backend caches this and serves it to the frontend, which renders its form from it, and validates submissions against it. Adding a strategy is therefore a C++-only change: it appears in the UI with correct fields and server-side validation with zero Java or TypeScript edits. The alternative — duplicating the schema in three languages — drifts.
+`backtest-engine --list-strategies` emits machine-readable parameter schemas (name, type, default, min/max) plus each strategy's universe size (`min_symbols`/`max_symbols`). The backend caches this and serves it to the frontend, which renders its form from it, and validates submissions against it. Adding a strategy is therefore a C++-only change: it appears in the UI with correct fields and server-side validation with zero Java or TypeScript edits. This is why multi-symbol support put the universe bounds *in the catalog* rather than hardcoding "`xs_momentum` needs ≥2 symbols" in Java and TypeScript: the frontend simply renders a single dropdown when `max_symbols == 1` and a multi-select otherwise, and the backend rejects out-of-range universes — both driven entirely by the engine. The alternative — duplicating the schema in three languages — drifts.
+
+## Multi-symbol: one portfolio equity curve, trades tagged by symbol
+
+A multi-symbol backtest runs the whole universe through one portfolio: classic strategies trade each symbol independently (a basket wrapper instantiates one per symbol), while `xs_momentum` ranks the universe cross-sectionally each bar. The output keeps a single portfolio-level equity curve and one set of metrics — that's the number a user actually cares about (how did *my account* do) — and tags every trade with its symbol so the per-name activity is still legible. Per-symbol equity/metric breakdowns were deliberately left out: they're a reporting feature, not a correctness one, and the single curve composes cleanly with the existing chart and the compare view. Shorting is also out of scope — the engine and portfolio are long-only by design for now.
 
 ## 202 + polling instead of WebSockets
 
