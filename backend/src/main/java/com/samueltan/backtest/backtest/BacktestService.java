@@ -1,6 +1,7 @@
 package com.samueltan.backtest.backtest;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.samueltan.backtest.backtest.dto.BacktestRequest;
@@ -72,15 +73,21 @@ public class BacktestService {
     }
 
     public JobDetail submit(BacktestRequest request, Long userId) {
-        String symbol = request.symbol().toUpperCase(Locale.ROOT);
+        List<String> symbols = request.symbols().stream()
+                .map(s -> s.toUpperCase(Locale.ROOT))
+                .distinct()
+                .toList();
         catalog.validateParams(request.strategyId(), request.params());
-        marketData.bars(symbol, request.startDate(), request.endDate()); // throws if unknown
+        catalog.validateSymbols(request.strategyId(), symbols);
+        for (String symbol : symbols) {
+            marketData.bars(symbol, request.startDate(), request.endDate()); // throws if unknown
+        }
 
         BacktestJob job = new BacktestJob(
                 UUID.randomUUID(),
                 request.strategyId(),
                 writeJson(request.params()),
-                symbol,
+                writeJson(symbols),
                 request.startDate(),
                 request.endDate(),
                 request.initialCapital(),
@@ -136,13 +143,13 @@ public class BacktestService {
                 result.getWinRate(), result.getProfitFactor(), result.getNumTrades(),
                 result.getFinalEquity());
         return new JobSummary(job.getId(), job.getStrategyId(), readJson(job.getParamsJson()),
-                job.getSymbol(), job.getStartDate(), job.getEndDate(), job.getStatus(),
+                readSymbols(job.getSymbolsJson()), job.getStartDate(), job.getEndDate(), job.getStatus(),
                 job.getErrorMessage(), job.getCreatedAt(), metrics);
     }
 
     private JobDetail toDetail(BacktestJob job, JsonNode resultsNode) {
         return new JobDetail(job.getId(), job.getStrategyId(), readJson(job.getParamsJson()),
-                job.getSymbol(), job.getStartDate(), job.getEndDate(), job.getInitialCapital(),
+                readSymbols(job.getSymbolsJson()), job.getStartDate(), job.getEndDate(), job.getInitialCapital(),
                 job.getCommissionBps(), job.getSlippageBps(), job.getPositionFraction(),
                 job.getStatus(), job.getErrorMessage(), job.getCreatedAt(), job.getStartedAt(),
                 job.getFinishedAt(), resultsNode);
@@ -161,6 +168,14 @@ public class BacktestService {
             return mapper.readTree(json);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("corrupt stored JSON", e);
+        }
+    }
+
+    private List<String> readSymbols(String json) {
+        try {
+            return mapper.readValue(json, new TypeReference<List<String>>() {});
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("corrupt stored symbols", e);
         }
     }
 

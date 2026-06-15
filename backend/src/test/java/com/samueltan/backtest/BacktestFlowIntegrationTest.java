@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +34,7 @@ class BacktestFlowIntegrationTest {
     private static final Map<String, Object> VALID_REQUEST = Map.of(
             "strategyId", "sma_crossover",
             "params", Map.of("fast_period", 10, "slow_period", 50),
-            "symbol", "AAPL",
+            "symbols", List.of("AAPL"),
             "startDate", "2015-01-01",
             "endDate", "2024-12-31",
             "initialCapital", 100000,
@@ -63,6 +64,59 @@ class BacktestFlowIntegrationTest {
 
         JsonNode list = get("/api/backtests?size=50", token).getBody();
         assertThat(list.get("content").findValuesAsText("id")).contains(id);
+    }
+
+    @Test
+    void multiSymbolBacktestRunsAcrossTheUniverse() {
+        ResponseEntity<JsonNode> submitted = post("/api/backtests",
+                Map.of("strategyId", "xs_momentum",
+                        "params", Map.of("lookback", 60, "top_k", 2),
+                        "symbols", List.of("AAPL", "MSFT", "GOOGL"),
+                        "startDate", "2015-01-01",
+                        "endDate", "2024-12-31",
+                        "initialCapital", 100000),
+                token);
+        assertThat(submitted.getStatusCode()).isEqualTo(HttpStatus.ACCEPTED);
+
+        JsonNode job = awaitCompletion(submitted.getBody().get("id").asText(), token);
+        assertThat(job.get("status").asText()).isEqualTo("COMPLETED");
+        assertThat(job.get("symbols").size()).isEqualTo(3);  // DTO carries the universe
+
+        JsonNode results = job.get("results");
+        assertThat(results.get("symbols").size()).isEqualTo(3);
+        JsonNode trades = results.get("trades");
+        assertThat(trades.size()).isGreaterThan(0);
+        // Trades span more than one symbol over a 10y cross-sectional run.
+        assertThat(trades.findValuesAsText("symbol").stream().distinct().count())
+                .isGreaterThan(1L);
+    }
+
+    @Test
+    void multiSymbolStrategyRejectsTooFewSymbols() {
+        ResponseEntity<JsonNode> response = post("/api/backtests",
+                Map.of("strategyId", "xs_momentum",
+                        "params", Map.of("lookback", 60, "top_k", 2),
+                        "symbols", List.of("AAPL"),  // xs_momentum needs >= 2
+                        "startDate", "2015-01-01",
+                        "endDate", "2024-12-31",
+                        "initialCapital", 100000),
+                token);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().get("error").asText()).contains("xs_momentum");
+    }
+
+    @Test
+    void singleSymbolStrategyRejectsMultipleSymbols() {
+        ResponseEntity<JsonNode> response = post("/api/backtests",
+                Map.of("strategyId", "sma_crossover",
+                        "params", Map.of("fast_period", 10, "slow_period", 50),
+                        "symbols", List.of("AAPL", "MSFT"),  // sma_crossover is single-symbol
+                        "startDate", "2015-01-01",
+                        "endDate", "2024-12-31",
+                        "initialCapital", 100000),
+                token);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().get("error").asText()).contains("sma_crossover");
     }
 
     @Test
@@ -97,7 +151,7 @@ class BacktestFlowIntegrationTest {
         ResponseEntity<JsonNode> response = post("/api/backtests",
                 Map.of("strategyId", "sma_crossover",
                         "params", Map.of("fast_period", 10),  // slow_period missing
-                        "symbol", "AAPL",
+                        "symbols", List.of("AAPL"),
                         "startDate", "2015-01-01",
                         "endDate", "2024-12-31",
                         "initialCapital", 100000),
@@ -111,7 +165,7 @@ class BacktestFlowIntegrationTest {
         ResponseEntity<JsonNode> response = post("/api/backtests",
                 Map.of("strategyId", "buy_hold",
                         "params", Map.of(),
-                        "symbol", "NOSUCH",
+                        "symbols", List.of("NOSUCH"),
                         "startDate", "2015-01-01",
                         "endDate", "2024-12-31",
                         "initialCapital", 100000),
@@ -128,7 +182,7 @@ class BacktestFlowIntegrationTest {
         ResponseEntity<JsonNode> submitted = post("/api/backtests",
                 Map.of("strategyId", "buy_hold",
                         "params", Map.of(),
-                        "symbol", "AAPL",
+                        "symbols", List.of("AAPL"),
                         "startDate", "1990-01-01",
                         "endDate", "1991-01-01",
                         "initialCapital", 100000),

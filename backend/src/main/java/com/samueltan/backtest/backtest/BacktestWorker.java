@@ -1,11 +1,16 @@
 package com.samueltan.backtest.backtest;
 
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.samueltan.backtest.engine.EngineRunner;
 import com.samueltan.backtest.market.MarketDataService;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,9 +51,15 @@ public class BacktestWorker {
         jobs.saveAndFlush(job);
 
         try {
-            Path dataFile = marketData.ensureCsvForEngine(job.getSymbol());
+            // Export each symbol's CSV (the per-symbol cache lock keeps this
+            // safe when several workers share a symbol) and keep insertion order.
+            List<String> symbols = mapper.readValue(job.getSymbolsJson(), new TypeReference<List<String>>() {});
+            Map<String, Path> dataFiles = new LinkedHashMap<>();
+            for (String symbol : symbols) {
+                dataFiles.put(symbol, marketData.ensureCsvForEngine(symbol));
+            }
             EngineRunner.EngineResult outcome =
-                    engineRunner.run(job.getId().toString(), buildEngineConfig(job, dataFile));
+                    engineRunner.run(job.getId().toString(), buildEngineConfig(job, dataFiles));
 
             if (outcome.isSuccess()) {
                 // Result row and COMPLETED status committed together.
@@ -62,15 +73,19 @@ public class BacktestWorker {
         }
     }
 
-    private JsonNode buildEngineConfig(BacktestJob job, Path dataFile) throws Exception {
+    private JsonNode buildEngineConfig(BacktestJob job, Map<String, Path> dataFiles) throws Exception {
         ObjectNode strategy = mapper.createObjectNode();
         strategy.put("id", job.getStrategyId());
         strategy.set("params", mapper.readTree(job.getParamsJson()));
 
         ObjectNode config = mapper.createObjectNode();
         config.set("strategy", strategy);
-        config.put("symbol", job.getSymbol());
-        config.put("data_file", dataFile.toAbsolutePath().toString());
+        ArrayNode symbols = config.putArray("symbols");
+        for (Map.Entry<String, Path> entry : dataFiles.entrySet()) {
+            ObjectNode s = symbols.addObject();
+            s.put("symbol", entry.getKey());
+            s.put("data_file", entry.getValue().toAbsolutePath().toString());
+        }
         config.put("start_date", job.getStartDate().toString());
         config.put("end_date", job.getEndDate().toString());
         config.put("initial_capital", job.getInitialCapital());

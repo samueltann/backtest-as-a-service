@@ -248,35 +248,52 @@ json strategy_catalog() {
                     {"default", def}, {"min", min}, {"max", max}};
     };
 
+    // min_symbols / max_symbols declare each strategy's universe size so the
+    // backend can validate submissions and the frontend can render a single
+    // dropdown (max == 1) or a multi-select (max > 1) — no strategy ids are
+    // hardcoded outside the engine. The classic strategies are exposed as
+    // single-symbol; xs_momentum is inherently cross-sectional.
     return json::array({
         {{"id", "sma_crossover"},
          {"name", "SMA Crossover"},
          {"description", "Long when the fast simple moving average is above the slow one; flat otherwise."},
+         {"min_symbols", 1},
+         {"max_symbols", 1},
          {"params", json::array({int_param("fast_period", "Fast period", 10, 2, 500),
                                  int_param("slow_period", "Slow period", 50, 3, 1000)})}},
         {{"id", "ema_momentum"},
          {"name", "EMA Momentum"},
          {"description", "Trend-following: long while price closes above its exponential moving average."},
+         {"min_symbols", 1},
+         {"max_symbols", 1},
          {"params", json::array({int_param("period", "EMA period", 20, 2, 1000)})}},
         {{"id", "bollinger_meanrev"},
          {"name", "Bollinger Mean Reversion"},
          {"description", "Buy when price closes below the lower Bollinger band; exit at the middle band."},
+         {"min_symbols", 1},
+         {"max_symbols", 1},
          {"params", json::array({int_param("period", "Band period", 20, 5, 500),
                                  num_param("num_std", "Std deviations", 2.0, 0.5, 5.0)})}},
         {{"id", "rsi_reversion"},
          {"name", "RSI Reversion"},
          {"description", "Buy when RSI is oversold; exit when it becomes overbought."},
+         {"min_symbols", 1},
+         {"max_symbols", 1},
          {"params", json::array({int_param("period", "RSI period", 14, 2, 200),
                                  num_param("oversold", "Oversold level", 30.0, 1.0, 99.0),
                                  num_param("overbought", "Overbought level", 70.0, 1.0, 99.0)})}},
         {{"id", "buy_hold"},
          {"name", "Buy & Hold"},
          {"description", "Buy on the first bar and hold. Benchmark strategy."},
+         {"min_symbols", 1},
+         {"max_symbols", 1},
          {"params", json::array()}},
         {{"id", "xs_momentum"},
          {"name", "Cross-Sectional Momentum"},
          {"description", "Multi-symbol: each bar, rank the universe by trailing return and hold the top-k "
                          "names with positive momentum, equal-weight. Needs more than one symbol."},
+         {"min_symbols", 2},
+         {"max_symbols", 20},
          {"params", json::array({int_param("lookback", "Lookback (bars)", 60, 2, 500),
                                  int_param("top_k", "Number to hold", 3, 1, 50)})}},
     });

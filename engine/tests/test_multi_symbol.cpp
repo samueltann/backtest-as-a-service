@@ -12,6 +12,7 @@
 #include "bt/date.hpp"
 #include "bt/engine.hpp"
 #include "bt/execution.hpp"
+#include "bt/strategy.hpp"
 
 using namespace bt;
 using Catch::Approx;
@@ -174,6 +175,34 @@ TEST_CASE("cross-sectional momentum holds the top name and rotates as leadership
     std::remove(x.c_str());
     std::remove(y.c_str());
     std::remove(z.c_str());
+}
+
+TEST_CASE("strategy catalog declares per-strategy symbol-count bounds") {
+    json catalog = strategy_catalog();
+
+    auto find = [&](const std::string& id) {
+        for (const auto& s : catalog) {
+            if (s["id"] == id) return s;
+        }
+        FAIL("strategy not in catalog: " << id);
+        return json{};
+    };
+
+    // Every entry must declare both bounds so the backend/frontend never have to
+    // guess; classic strategies are exposed as single-symbol.
+    for (const auto& s : catalog) {
+        REQUIRE(s.contains("min_symbols"));
+        REQUIRE(s.contains("max_symbols"));
+        REQUIRE(s["min_symbols"].get<int>() >= 1);
+        REQUIRE(s["max_symbols"].get<int>() >= s["min_symbols"].get<int>());
+    }
+
+    REQUIRE(find("sma_crossover")["max_symbols"].get<int>() == 1);
+    REQUIRE(find("buy_hold")["max_symbols"].get<int>() == 1);
+
+    // xs_momentum is cross-sectional: it needs at least two names.
+    REQUIRE(find("xs_momentum")["min_symbols"].get<int>() == 2);
+    REQUIRE(find("xs_momentum")["max_symbols"].get<int>() > 1);
 }
 
 TEST_CASE("legacy single-symbol Config and config JSON still work") {

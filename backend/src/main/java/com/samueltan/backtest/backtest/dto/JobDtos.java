@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.samueltan.backtest.backtest.JobStatus;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 public final class JobDtos {
@@ -16,7 +17,7 @@ public final class JobDtos {
             UUID id,
             String strategyId,
             JsonNode params,
-            String symbol,
+            List<String> symbols,
             LocalDate startDate,
             LocalDate endDate,
             JobStatus status,
@@ -43,7 +44,7 @@ public final class JobDtos {
             UUID id,
             String strategyId,
             JsonNode params,
-            String symbol,
+            List<String> symbols,
             LocalDate startDate,
             LocalDate endDate,
             double initialCapital,

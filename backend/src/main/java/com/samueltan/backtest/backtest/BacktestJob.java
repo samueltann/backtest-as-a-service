@@ -29,8 +29,9 @@ public class BacktestJob {
     @Column(nullable = false)
     private String paramsJson;
 
-    @Column(nullable = false)
-    private String symbol;
+    /** JSON array of symbols (the universe); single-symbol jobs store a 1-element array. */
+    @Column(nullable = false, length = 1000)
+    private String symbolsJson;
 
     private LocalDate startDate;
     private LocalDate endDate;
@@ -56,13 +57,13 @@ public class BacktestJob {
     protected BacktestJob() {
     }
 
-    public BacktestJob(UUID id, String strategyId, String paramsJson, String symbol,
+    public BacktestJob(UUID id, String strategyId, String paramsJson, String symbolsJson,
                        LocalDate startDate, LocalDate endDate, double initialCapital,
                        double commissionBps, double slippageBps, double positionFraction) {
         this.id = id;
         this.strategyId = strategyId;
         this.paramsJson = paramsJson;
-        this.symbol = symbol;
+        this.symbolsJson = symbolsJson;
         this.startDate = startDate;
         this.endDate = endDate;
         this.initialCapital = initialCapital;
@@ -92,7 +93,7 @@ public class BacktestJob {
     public UUID getId() { return id; }
     public String getStrategyId() { return strategyId; }
     public String getParamsJson() { return paramsJson; }
-    public String getSymbol() { return symbol; }
+    public String getSymbolsJson() { return symbolsJson; }
     public LocalDate getStartDate() { return startDate; }
     public LocalDate getEndDate() { return endDate; }
     public double getInitialCapital() { return initialCapital; }

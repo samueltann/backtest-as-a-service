@@ -2,6 +2,7 @@ package com.samueltan.backtest.strategy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.samueltan.backtest.engine.EngineRunner;
+import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
 
@@ -79,6 +80,31 @@ public class StrategyCatalogService {
                 throw new InvalidStrategyException("unexpected param: " + key);
             }
         }
+    }
+
+    /**
+     * Validates the requested universe size against the strategy's declared
+     * symbol-count bounds (min_symbols/max_symbols from the engine catalog).
+     * Bounds default to 1/1 when absent, so a catalog without the fields keeps
+     * the old single-symbol behaviour.
+     */
+    public void validateSymbols(String strategyId, List<String> symbols) {
+        JsonNode strategy = findStrategy(strategyId);
+        int min = strategy.has("min_symbols") ? strategy.get("min_symbols").asInt() : 1;
+        int max = strategy.has("max_symbols") ? strategy.get("max_symbols").asInt() : 1;
+        int n = symbols.size();
+        if (n < min) {
+            throw new InvalidStrategyException(strategyId + " requires at least " + min
+                    + plural(min) + ", got " + n);
+        }
+        if (n > max) {
+            throw new InvalidStrategyException(strategyId + " accepts at most " + max
+                    + plural(max) + ", got " + n);
+        }
+    }
+
+    private static String plural(int count) {
+        return count == 1 ? " symbol" : " symbols";
     }
 
     public static class InvalidStrategyException extends RuntimeException {
