@@ -49,22 +49,4 @@ private:
     std::size_t date_cursor_ = 0;
 };
 
-// Single-symbol convenience retained for backward compatibility and the existing
-// direct-construction tests. A thin wrapper over load_csv + linear iteration.
-class CsvDataHandler {
-public:
-    CsvDataHandler(const std::string& csv_path,
-                   const Date& start_date,
-                   const Date& end_date);
-
-    // Returns the next bar and advances, or nullopt when exhausted.
-    std::optional<Bar> next();
-
-    std::size_t total_bars() const { return bars_.size(); }
-
-private:
-    std::vector<Bar> bars_;
-    std::size_t cursor_ = 0;
-};
-
 }  // namespace bt

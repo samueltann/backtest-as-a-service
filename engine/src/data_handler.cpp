@@ -32,7 +32,7 @@ std::vector<Bar> load_csv(const std::string& csv_path,
     // Header: locate columns by name so column order doesn't matter.
     auto header = split_csv_line(line);
     int idx_date = -1, idx_open = -1, idx_high = -1, idx_low = -1, idx_close = -1, idx_vol = -1;
-    for (int i = 0; i < static_cast<int>(header.size()); ++i) {
+    for (std::size_t i = 0; i < header.size(); ++i) {
         std::string h = header[i];
         std::transform(h.begin(), h.end(), h.begin(), ::tolower);
         if (!h.empty() && h.back() == '\r') h.pop_back();
@@ -120,16 +120,6 @@ std::optional<TimeSlice> MultiCsvDataHandler::next_slice() {
         }
     }
     return slice;
-}
-
-CsvDataHandler::CsvDataHandler(const std::string& csv_path,
-                               const Date& start_date,
-                               const Date& end_date)
-    : bars_(load_csv(csv_path, /*symbol=*/"", start_date, end_date)) {}
-
-std::optional<Bar> CsvDataHandler::next() {
-    if (cursor_ >= bars_.size()) return std::nullopt;
-    return bars_[cursor_++];
 }
 
 }  // namespace bt

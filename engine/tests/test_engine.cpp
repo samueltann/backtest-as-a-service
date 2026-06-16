@@ -11,31 +11,18 @@
 #include "bt/engine.hpp"
 #include "bt/execution.hpp"
 #include "bt/strategy.hpp"
+#include "test_helpers.hpp"
 
 using namespace bt;
 using Catch::Approx;
 using nlohmann::json;
+using bt::test::write_csv;
 
 namespace {
 
-// Writes a CSV of daily bars (high/low derived from open/close) and returns its path.
-std::string write_csv(const std::string& name,
-                      const std::vector<std::pair<std::string, std::pair<double, double>>>& bars) {
-    auto path = (std::filesystem::temp_directory_path() / name).string();
-    std::ofstream out(path);
-    out << "Date,Open,High,Low,Close,Volume\n";
-    for (const auto& [date, prices] : bars) {
-        auto [open, close] = prices;
-        out << date << ',' << open << ',' << std::max(open, close) << ','
-            << std::min(open, close) << ',' << close << ",1000\n";
-    }
-    return path;
-}
-
 Config base_config(const std::string& data_file) {
     Config c;
-    c.symbol = "TEST";
-    c.data_file = data_file;
+    c.universe.emplace_back("TEST", data_file);
     c.start_date = Date::parse("2024-01-01");
     c.end_date = Date::parse("2024-12-31");
     c.initial_capital = 10000.0;
@@ -170,12 +157,13 @@ TEST_CASE("invalid configs and data produce clear EngineError messages") {
         config.strategy_id = "buy_hold";
         config.start_date = Date::parse("2020-01-01");
         config.end_date = Date::parse("2020-12-31");
-        REQUIRE_THROWS_AS(CsvDataHandler(csv, config.start_date, config.end_date), EngineError);
+        REQUIRE_THROWS_AS(
+            MultiCsvDataHandler({{"TEST", csv}}, config.start_date, config.end_date), EngineError);
         std::remove(csv.c_str());
     }
     SECTION("config validation rejects inverted dates") {
         json j = {{"strategy", {{"id", "buy_hold"}, {"params", json::object()}}},
-                  {"symbol", "X"}, {"data_file", "x.csv"},
+                  {"symbols", json::array({{{"symbol", "X"}, {"data_file", "x.csv"}}})},
                   {"start_date", "2024-12-31"}, {"end_date", "2024-01-01"}};
         REQUIRE_THROWS_AS(Config::from_json(j), EngineError);
     }
