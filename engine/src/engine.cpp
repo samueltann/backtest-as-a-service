@@ -40,17 +40,10 @@ Config Config::from_json(const json& j) {
         c.strategy_id = j.at("strategy").at("id").get<std::string>();
         c.strategy_params = j.at("strategy").value("params", json::object());
 
-        if (j.contains("symbols")) {
-            // Multi-symbol form: [{"symbol": "...", "data_file": "..."}, ...].
-            for (const auto& entry : j.at("symbols"))
-                c.universe.emplace_back(entry.at("symbol").get<std::string>(),
-                                        entry.at("data_file").get<std::string>());
-        } else {
-            // Legacy single-symbol form.
-            c.symbol = j.at("symbol").get<std::string>();
-            c.data_file = j.at("data_file").get<std::string>();
-            c.universe.emplace_back(c.symbol, c.data_file);
-        }
+        // Universe form: [{"symbol": "...", "data_file": "..."}, ...].
+        for (const auto& entry : j.at("symbols"))
+            c.universe.emplace_back(entry.at("symbol").get<std::string>(),
+                                    entry.at("data_file").get<std::string>());
 
         start_str = j.at("start_date").get<std::string>();
         end_str = j.at("end_date").get<std::string>();
@@ -75,11 +68,7 @@ Config Config::from_json(const json& j) {
 }
 
 json run_backtest(const Config& config) {
-    // Effective universe: prefer the explicit list; fall back to the legacy
-    // scalar symbol/data_file (used by direct-construction callers and tests).
-    std::vector<std::pair<std::string, std::string>> universe = config.universe;
-    if (universe.empty() && !config.symbol.empty())
-        universe.emplace_back(config.symbol, config.data_file);
+    const auto& universe = config.universe;
     if (universe.empty()) throw EngineError("config must list at least one symbol");
 
     MultiCsvDataHandler data(universe, config.start_date, config.end_date);
@@ -149,8 +138,6 @@ json run_backtest(const Config& config) {
                     {"metrics", metrics_to_json(metrics)},
                     {"equity_curve", equity},
                     {"trades", trades}};
-    // Backward-compatible single-symbol echo for current consumers.
-    if (symbols.size() == 1) results["symbol"] = symbols[0];
     return results;
 }
 

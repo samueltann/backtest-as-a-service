@@ -13,40 +13,13 @@
 #include "bt/engine.hpp"
 #include "bt/execution.hpp"
 #include "bt/strategy.hpp"
+#include "test_helpers.hpp"
 
 using namespace bt;
 using Catch::Approx;
 using nlohmann::json;
-
-namespace {
-
-// (date, (open, close)); high/low are derived. Mirrors the helper in test_engine.
-using BarSpec = std::pair<std::string, std::pair<double, double>>;
-
-std::string write_csv(const std::string& name, const std::vector<BarSpec>& bars) {
-    auto path = (std::filesystem::temp_directory_path() / name).string();
-    std::ofstream out(path);
-    out << "Date,Open,High,Low,Close,Volume\n";
-    for (const auto& [date, prices] : bars) {
-        auto [open, close] = prices;
-        out << date << ',' << open << ',' << std::max(open, close) << ','
-            << std::min(open, close) << ',' << close << ",1000\n";
-    }
-    return path;
-}
-
-// Builds contiguous daily bars 2024-01-01.. with open == close == each given close.
-std::vector<BarSpec> from_closes(const std::vector<double>& closes) {
-    std::vector<BarSpec> bars;
-    for (std::size_t i = 0; i < closes.size(); ++i) {
-        char date[11];
-        std::snprintf(date, sizeof date, "2024-01-%02zu", i + 1);
-        bars.push_back({date, {closes[i], closes[i]}});
-    }
-    return bars;
-}
-
-}  // namespace
+using bt::test::from_closes;
+using bt::test::write_csv;
 
 TEST_CASE("MultiCsvDataHandler merges symbols by date and stamps the symbol") {
     auto a = write_csv("bt_ms_a.csv", {{"2024-01-01", {10, 10}},
@@ -205,28 +178,8 @@ TEST_CASE("strategy catalog declares per-strategy symbol-count bounds") {
     REQUIRE(find("xs_momentum")["max_symbols"].get<int>() > 1);
 }
 
-TEST_CASE("legacy single-symbol Config and config JSON still work") {
-    SECTION("run_backtest accepts the legacy scalar symbol/data_file") {
-        auto csv = write_csv("bt_ms_legacy.csv", from_closes({10, 11, 12}));
-        Config c;
-        c.symbol = "LEG";
-        c.data_file = csv;
-        c.strategy_id = "buy_hold";
-        c.strategy_params = json::object();
-        c.start_date = Date::parse("2024-01-01");
-        c.end_date = Date::parse("2024-12-31");
-        c.initial_capital = 10000.0;
-        c.position_fraction = 1.0;
-
-        json results = run_backtest(c);
-        REQUIRE(results["symbols"].size() == 1);
-        REQUIRE(results["symbols"][0] == "LEG");
-        REQUIRE(results["symbol"] == "LEG");           // backward-compatible echo
-        REQUIRE(results["equity_curve"].size() == 3);
-        std::remove(csv.c_str());
-    }
-
-    SECTION("from_json parses the multi-symbol form") {
+TEST_CASE("from_json parses the symbols form") {
+    SECTION("multi-symbol universe") {
         json j = {{"strategy", {{"id", "xs_momentum"}, {"params", {{"lookback", 2}, {"top_k", 1}}}}},
                   {"symbols", json::array({{{"symbol", "AAA"}, {"data_file", "a.csv"}},
                                            {{"symbol", "BBB"}, {"data_file", "b.csv"}}})},
@@ -237,9 +190,9 @@ TEST_CASE("legacy single-symbol Config and config JSON still work") {
         REQUIRE(c.universe[1].second == "b.csv");
     }
 
-    SECTION("from_json still accepts the legacy single-symbol form") {
+    SECTION("single-symbol universe") {
         json j = {{"strategy", {{"id", "buy_hold"}, {"params", json::object()}}},
-                  {"symbol", "AAA"}, {"data_file", "a.csv"},
+                  {"symbols", json::array({{{"symbol", "AAA"}, {"data_file", "a.csv"}}})},
                   {"start_date", "2024-01-01"}, {"end_date", "2024-12-31"}};
         Config c = Config::from_json(j);
         REQUIRE(c.universe.size() == 1);
@@ -249,7 +202,7 @@ TEST_CASE("legacy single-symbol Config and config JSON still work") {
 
     SECTION("from_json rejects a malformed date with EngineError") {
         json j = {{"strategy", {{"id", "buy_hold"}, {"params", json::object()}}},
-                  {"symbol", "AAA"}, {"data_file", "a.csv"},
+                  {"symbols", json::array({{{"symbol", "AAA"}, {"data_file", "a.csv"}}})},
                   {"start_date", "2024-13-01"}, {"end_date", "2024-12-31"}};
         REQUIRE_THROWS_AS(Config::from_json(j), EngineError);
     }

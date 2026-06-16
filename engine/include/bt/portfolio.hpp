@@ -64,7 +64,7 @@ public:
 private:
     // Open-trade bookkeeping for the trade log, per symbol.
     struct OpenLot {
-        Date entry_date;
+        Date entry_date;     // fill date of the opening buy; copied to the closed Trade
         double cost = 0.0;   // cash spent incl. commission
         long qty = 0;
     };
