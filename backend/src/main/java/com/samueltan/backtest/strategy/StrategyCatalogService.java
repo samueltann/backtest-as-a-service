@@ -2,6 +2,8 @@ package com.samueltan.backtest.strategy;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.samueltan.backtest.engine.EngineRunner;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -101,6 +103,53 @@ public class StrategyCatalogService {
             throw new InvalidStrategyException(strategyId + " accepts at most " + max
                     + plural(max) + ", got " + n);
         }
+    }
+
+    /** The schema node for one parameter of a strategy; throws if undeclared. */
+    public JsonNode paramSchema(String strategyId, String paramName) {
+        for (JsonNode param : findStrategy(strategyId).get("params")) {
+            if (param.get("name").asText().equals(paramName)) {
+                return param;
+            }
+        }
+        throw new InvalidStrategyException(
+                "unknown parameter '" + paramName + "' for strategy " + strategyId);
+    }
+
+    /**
+     * Generates the value list for a swept parameter: {@code points} values
+     * centered on {@code base}, spaced to span ±(width/2) of the base value,
+     * clamped to the catalog [min, max] and deduplicated. Integer parameters get
+     * integer-valued steps (at least 1). The returned list may be shorter than
+     * {@code points} when clamping or rounding collapses neighboring values — the
+     * caller (a sweep) treats that as a valid, smaller axis. This lives in the
+     * backend because it owns the catalog bounds; the engine just runs the
+     * explicit value lists it is handed.
+     */
+    public List<Number> centeredValues(String strategyId, String paramName,
+                                       double base, int points, double width) {
+        JsonNode param = paramSchema(strategyId, paramName);
+        double min = param.get("min").asDouble();
+        double max = param.get("max").asDouble();
+        boolean isInt = "int".equals(param.get("type").asText());
+        if (points < 1) {
+            points = 1;
+        }
+
+        double span = Math.abs(base) * width;                 // total neighborhood width
+        double step = points > 1 ? span / (points - 1) : 0.0;
+        if (isInt) {
+            step = Math.max(1.0, Math.round(step));           // integer params move in whole steps
+        }
+
+        double center = (points - 1) / 2.0;
+        LinkedHashSet<Number> values = new LinkedHashSet<>(); // ascending, deduplicated
+        for (int i = 0; i < points; i++) {
+            double v = base + step * (i - center);
+            v = Math.max(min, Math.min(max, v));              // clamp into the catalog range
+            values.add(isInt ? (Number) Math.round(v) : (Number) v);
+        }
+        return new ArrayList<>(values);
     }
 
     private static String plural(int count) {

@@ -39,13 +39,27 @@ public class EngineRunner {
         }
     }
 
+    /** Runs a single backtest ({@code --config}). */
     public EngineResult run(String jobId, JsonNode config) {
+        return exec(jobId, "--config", config);
+    }
+
+    /**
+     * Runs a parameter sweep ({@code --sweep}). The input is a normal config plus
+     * a "sweep" block; the output is a grid of per-cell metrics. Same process
+     * isolation, timeout, and stderr handling as a single run.
+     */
+    public EngineResult runSweep(String jobId, JsonNode sweepConfig) {
+        return exec(jobId, "--sweep", sweepConfig);
+    }
+
+    private EngineResult exec(String jobId, String mode, JsonNode input) {
         try {
             Path workDir = Files.createDirectories(Path.of(properties.workDir()).resolve(jobId));
-            Path configFile = workDir.resolve("config.json");
-            Path resultsFile = workDir.resolve("results.json");
+            Path inputFile = workDir.resolve("config.json");
+            Path outputFile = workDir.resolve("results.json");
             Path stderrFile = workDir.resolve("stderr.log");
-            mapper.writerWithDefaultPrettyPrinter().writeValue(configFile.toFile(), config);
+            mapper.writerWithDefaultPrettyPrinter().writeValue(inputFile.toFile(), input);
 
             // Redirect stderr to a file rather than draining the pipe ourselves:
             // a child that fills the OS pipe buffer before we read would block,
@@ -53,8 +67,8 @@ public class EngineRunner {
             // stays in the work dir next to config.json/results.json for debugging.
             Process process = new ProcessBuilder(
                     Path.of(properties.binaryPath()).toAbsolutePath().toString(),
-                    "--config", configFile.toString(),
-                    "--output", resultsFile.toString())
+                    mode, inputFile.toString(),
+                    "--output", outputFile.toString())
                     .directory(workDir.toFile())
                     .redirectError(stderrFile.toFile())
                     .start();
@@ -70,7 +84,7 @@ public class EngineRunner {
                 String stderr = Files.exists(stderrFile) ? Files.readString(stderrFile) : "";
                 return new EngineResult(null, parseEngineError(stderr, process.exitValue()));
             }
-            return new EngineResult(mapper.readTree(resultsFile.toFile()), null);
+            return new EngineResult(mapper.readTree(outputFile.toFile()), null);
         } catch (IOException e) {
             throw new UncheckedIOException("failed to run engine", e);
         } catch (InterruptedException e) {
