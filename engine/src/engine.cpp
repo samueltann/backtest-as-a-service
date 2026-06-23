@@ -68,10 +68,17 @@ Config Config::from_json(const json& j) {
 }
 
 json run_backtest(const Config& config) {
+    if (config.universe.empty()) throw EngineError("config must list at least one symbol");
+    MultiCsvDataHandler data(
+        load_universe(config.universe, config.start_date, config.end_date));
+    return run_backtest(config, data);
+}
+
+json run_backtest(const Config& config, MultiCsvDataHandler& data) {
     const auto& universe = config.universe;
     if (universe.empty()) throw EngineError("config must list at least one symbol");
 
-    MultiCsvDataHandler data(universe, config.start_date, config.end_date);
+    data.reset();  // replay from the start (a no-op on a fresh handler)
     auto strategy = make_strategy(config.strategy_id, config.strategy_params);
     Portfolio portfolio(config.initial_capital, config.position_fraction);
     SimulatedExecutionHandler execution(config.commission_bps, config.slippage_bps);

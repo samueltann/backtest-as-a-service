@@ -86,21 +86,44 @@ std::vector<Bar> load_csv(const std::string& csv_path,
     return bars;
 }
 
-MultiCsvDataHandler::MultiCsvDataHandler(
+std::map<std::string, std::vector<Bar>> load_universe(
     const std::vector<std::pair<std::string, std::string>>& symbol_files,
     const Date& start_date,
     const Date& end_date) {
     if (symbol_files.empty()) throw EngineError("no symbols provided");
 
-    std::set<Date> all_dates;
+    std::map<std::string, std::vector<Bar>> series;
     for (const auto& [symbol, path] : symbol_files) {
-        if (series_.count(symbol)) throw EngineError("duplicate symbol: " + symbol);
-        auto bars = load_csv(path, symbol, start_date, end_date);
-        for (const auto& bar : bars) all_dates.insert(bar.date);
+        if (series.count(symbol)) throw EngineError("duplicate symbol: " + symbol);
+        series.emplace(symbol, load_csv(path, symbol, start_date, end_date));
+    }
+    return series;
+}
+
+MultiCsvDataHandler::MultiCsvDataHandler(std::map<std::string, std::vector<Bar>> series)
+    : series_(std::move(series)) {
+    if (series_.empty()) throw EngineError("no symbols provided");
+
+    std::set<Date> all_dates;
+    for (const auto& [symbol, bars] : series_) {
         cursor_[symbol] = 0;
-        series_.emplace(symbol, std::move(bars));
+        for (const auto& bar : bars) all_dates.insert(bar.date);
     }
     dates_.assign(all_dates.begin(), all_dates.end());  // std::set is already sorted
+}
+
+MultiCsvDataHandler::MultiCsvDataHandler(
+    const std::vector<std::pair<std::string, std::string>>& symbol_files,
+    const Date& start_date,
+    const Date& end_date)
+    : MultiCsvDataHandler(load_universe(symbol_files, start_date, end_date)) {}
+
+void MultiCsvDataHandler::reset() {
+    date_cursor_ = 0;
+    for (auto& [symbol, cur] : cursor_) {
+        (void)symbol;
+        cur = 0;
+    }
 }
 
 std::optional<TimeSlice> MultiCsvDataHandler::next_slice() {

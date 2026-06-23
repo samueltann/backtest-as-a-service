@@ -15,6 +15,7 @@ add_library(bt_core
   src/execution.cpp
   src/metrics.cpp
   src/engine.cpp
+  src/sweep.cpp
 )
 target_include_directories(bt_core PUBLIC include third_party)
 target_compile_options(bt_core PRIVATE -Wall -Wextra)
@@ -32,6 +33,7 @@ add_executable(bt_tests
   tests/test_engine.cpp
   tests/test_metrics.cpp
   tests/test_multi_symbol.cpp
+  tests/test_sweep.cpp
 )
 target_link_libraries(bt_tests PRIVATE bt_core catch2)
 add_test(NAME bt_tests COMMAND bt_tests)
