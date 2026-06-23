@@ -4,6 +4,8 @@ import type {
   JobDetail,
   JobPage,
   Strategy,
+  SweepDetail,
+  SweepRequest,
   Ticker,
 } from './types'
 
@@ -89,4 +91,8 @@ export const api = {
   jobs: (page = 0, size = 50) => request<JobPage>(`/api/backtests?page=${page}&size=${size}`),
   deleteJob: (id: string) =>
     request<void>(`/api/backtests/${id}`, { method: 'DELETE' }),
+
+  submitSweep: (body: SweepRequest) =>
+    request<SweepDetail>('/api/sweeps', { method: 'POST', body: JSON.stringify(body) }),
+  sweep: (id: string) => request<SweepDetail>(`/api/sweeps/${id}`),
 }

@@ -123,6 +123,64 @@ export interface BacktestRequest {
   positionFraction: number
 }
 
+// --- Parameter sweep (1-2 params explored around the selected values) ---------
+
+export interface SweepAxis {
+  name: string
+  values: number[]
+}
+
+export interface SweepCell {
+  params: Record<string, number>
+  // Exactly one of metrics / error is present (an invalid combination — e.g.
+  // fast_period >= slow_period — fails only its own cell).
+  metrics?: Metrics
+  error?: string
+}
+
+export interface SweepGrid {
+  strategy_id: string
+  base_params: Record<string, number>
+  symbols: string[]
+  axes: SweepAxis[]
+  cells: SweepCell[]
+}
+
+export interface SweepDetail {
+  id: string
+  strategyId: string
+  params: Record<string, number>
+  symbols: string[]
+  startDate: string
+  endDate: string
+  initialCapital: number
+  commissionBps: number
+  slippageBps: number
+  positionFraction: number
+  sweepParams: string[]
+  status: JobStatus
+  errorMessage: string | null
+  createdAt: string
+  startedAt: string | null
+  finishedAt: string | null
+  grid: SweepGrid | null
+}
+
+export interface SweepRequest {
+  strategyId: string
+  params: Record<string, number>
+  symbols: string[]
+  startDate: string
+  endDate: string
+  initialCapital: number
+  commissionBps: number
+  slippageBps: number
+  positionFraction: number
+  sweepParams: string[]
+  points?: number
+  width?: number
+}
+
 export interface AuthResult {
   token: string
   email: string
