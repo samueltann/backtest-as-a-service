@@ -7,6 +7,7 @@ import DashboardPage from './pages/DashboardPage'
 import NewBacktestPage from './pages/NewBacktestPage'
 import ResultsPage from './pages/ResultsPage'
 import ComparePage from './pages/ComparePage'
+import SweepResultPage from './pages/SweepResultPage'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
@@ -29,6 +30,7 @@ export default function App() {
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/new" element={<NewBacktestPage />} />
                 <Route path="/backtests/:id" element={<ResultsPage />} />
+                <Route path="/sweeps/:id" element={<SweepResultPage />} />
                 <Route path="/compare" element={<ComparePage />} />
               </Route>
             </Route>
