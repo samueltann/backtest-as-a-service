@@ -6,6 +6,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include "bt/data_handler.hpp"
 #include "bt/date.hpp"
 
 namespace bt {
@@ -34,5 +35,20 @@ struct Config {
 // { "symbols": [...], "strategy": {...}, "metrics": {...},
 //   "equity_curve": [[date, equity], ...], "trades": [...] }
 nlohmann::json run_backtest(const Config& config);
+
+// Runs the event loop against an already-loaded universe. The handler is rewound
+// first, so one MultiCsvDataHandler built from load_universe() can be replayed
+// across many parameter combinations without re-reading CSVs (see run_sweep).
+nlohmann::json run_backtest(const Config& config, MultiCsvDataHandler& data);
+
+// Runs a 1- or 2-parameter sweep. `request` is a normal config plus a "sweep"
+// block listing each varied parameter's explicit values:
+//   "sweep": { "params": [ { "name": "fast_period", "values": [6,8,10] }, ... ] }
+// Loads the universe once and runs the cartesian product (bounded), returning:
+//   { "strategy_id", "base_params", "symbols", "axes": [{name, values}],
+//     "cells": [ { "params": {...}, "metrics": {...} | "error": "..." } ] }
+// A cell whose parameter combination is invalid carries an "error" instead of
+// "metrics" rather than aborting the whole sweep.
+nlohmann::json run_sweep(const nlohmann::json& request);
 
 }  // namespace bt

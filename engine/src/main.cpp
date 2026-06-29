@@ -1,6 +1,7 @@
 // backtest-engine CLI
 //
 //   backtest-engine --config <config.json> [--output <results.json>]
+//   backtest-engine --sweep <sweep.json> [--output <grid.json>]
 //   backtest-engine --list-strategies
 //
 // Exit code 0 on success. On failure, writes {"error": "..."} to stderr and
@@ -27,6 +28,7 @@ void fail(const std::string& message) {
 
 int main(int argc, char** argv) {
     std::string config_path;
+    std::string sweep_path;
     std::string output_path;
 
     for (int i = 1; i < argc; ++i) {
@@ -36,20 +38,24 @@ int main(int argc, char** argv) {
             return 0;
         }
         if (arg == "--config" && i + 1 < argc) config_path = argv[++i];
+        else if (arg == "--sweep" && i + 1 < argc) sweep_path = argv[++i];
         else if (arg == "--output" && i + 1 < argc) output_path = argv[++i];
         else fail("unknown or incomplete argument: " + arg);
     }
 
-    if (config_path.empty())
-        fail("usage: backtest-engine --config <config.json> [--output <results.json>]");
+    if (config_path.empty() == sweep_path.empty())
+        fail("usage: backtest-engine (--config <config.json> | --sweep <sweep.json>) "
+             "[--output <out.json>]");
 
+    const std::string& input_path = config_path.empty() ? sweep_path : config_path;
     try {
-        std::ifstream in(config_path);
-        if (!in) throw bt::EngineError("cannot open config file: " + config_path);
-        nlohmann::json config_json = nlohmann::json::parse(in);
+        std::ifstream in(input_path);
+        if (!in) throw bt::EngineError("cannot open input file: " + input_path);
+        nlohmann::json input_json = nlohmann::json::parse(in);
 
-        auto config = bt::Config::from_json(config_json);
-        nlohmann::json results = bt::run_backtest(config);
+        nlohmann::json results = sweep_path.empty()
+                                     ? bt::run_backtest(bt::Config::from_json(input_json))
+                                     : bt::run_sweep(input_json);
 
         if (output_path.empty()) {
             std::cout << results.dump() << std::endl;
