@@ -89,7 +89,11 @@ public class SweepWorker {
         config.put("initial_capital", job.getInitialCapital());
         config.put("commission_bps", job.getCommissionBps());
         config.put("slippage_bps", job.getSlippageBps());
-        config.put("position_fraction", job.getPositionFraction());
+        // Omitted (not null) when unset: the engine auto-sizes equal-weight only
+        // when the key is absent — and re-resolves per cell for swept params.
+        if (job.getPositionFraction() != null) {
+            config.put("position_fraction", job.getPositionFraction());
+        }
 
         ObjectNode sweep = config.putObject("sweep");
         sweep.set("params", mapper.readTree(job.getAxesJson()));  // [{ name, values:[...] }, ...]

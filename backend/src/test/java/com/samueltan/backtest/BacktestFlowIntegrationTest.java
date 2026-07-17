@@ -57,6 +57,11 @@ class BacktestFlowIntegrationTest {
         JsonNode job = awaitCompletion(id, token);
         assertThat(job.get("status").asText()).isEqualTo("COMPLETED");
 
+        // An explicit positionFraction is echoed on the job and used verbatim
+        // by the engine (results.position_fraction is the effective value).
+        assertThat(job.get("positionFraction").asDouble()).isEqualTo(0.95);
+        assertThat(job.get("results").get("position_fraction").asDouble()).isEqualTo(0.95);
+
         JsonNode metrics = job.get("results").get("metrics");
         assertThat(metrics.get("num_trades").asInt()).isGreaterThan(0);
         assertThat(metrics.get("final_equity").asDouble()).isGreaterThan(0.0);
@@ -82,7 +87,12 @@ class BacktestFlowIntegrationTest {
         assertThat(job.get("status").asText()).isEqualTo("COMPLETED");
         assertThat(job.get("symbols").size()).isEqualTo(3);  // DTO carries the universe
 
+        // positionFraction was omitted, so the job echoes null and the engine
+        // auto-sizes equal-weight: 0.95 / top_k with top_k=2.
+        assertThat(job.get("positionFraction").isNull()).isTrue();
+
         JsonNode results = job.get("results");
+        assertThat(results.get("position_fraction").asDouble()).isEqualTo(0.475);
         assertThat(results.get("symbols").size()).isEqualTo(3);
         JsonNode trades = results.get("trades");
         assertThat(trades.size()).isGreaterThan(0);
@@ -158,6 +168,25 @@ class BacktestFlowIntegrationTest {
                 token);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody().get("error").asText()).contains("slow_period");
+    }
+
+    @Test
+    void outOfRangePositionFractionIsRejected() {
+        // Zero included: it used to be silently rewritten to the old 0.95
+        // default; auto sizing is requested by omitting the field, not zeroing it.
+        for (double bad : new double[] {0.0, -0.5, 1.5}) {
+            ResponseEntity<JsonNode> response = post("/api/backtests",
+                    Map.of("strategyId", "buy_hold",
+                            "params", Map.of(),
+                            "symbols", List.of("AAPL"),
+                            "startDate", "2015-01-01",
+                            "endDate", "2024-12-31",
+                            "initialCapital", 100000,
+                            "positionFraction", bad),
+                    token);
+            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+            assertThat(response.getBody().get("error").asText()).contains("positionFraction");
+        }
     }
 
     @Test

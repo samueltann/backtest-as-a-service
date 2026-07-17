@@ -27,7 +27,9 @@ public record SweepRequest(
         @NotNull @Positive Double initialCapital,
         @PositiveOrZero double commissionBps,
         @PositiveOrZero double slippageBps,
-        @Positive @DecimalMax("1.0") double positionFraction,
+        // null => the engine auto-sizes equal-weight across the strategy's
+        // concurrent positions; an explicit value must be in (0, 1].
+        @Positive @DecimalMax("1.0") Double positionFraction,
         @NotEmpty @Size(min = 1, max = 2, message = "explore between 1 and 2 parameters")
         List<@NotBlank String> sweepParams,
         Integer points,
@@ -36,9 +38,6 @@ public record SweepRequest(
     public SweepRequest {
         if (params == null) {
             params = Map.of();
-        }
-        if (positionFraction == 0.0) {
-            positionFraction = 0.95;
         }
     }
 

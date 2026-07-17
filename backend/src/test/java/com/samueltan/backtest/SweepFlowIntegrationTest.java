@@ -118,6 +118,25 @@ class SweepFlowIntegrationTest {
     }
 
     @Test
+    void sweepWithoutPositionFractionCompletes() {
+        // Omitting positionFraction runs every cell on the engine's auto
+        // equal-weight sizing; the detail echoes null.
+        Map<String, Object> body = Map.of(
+                "strategyId", "sma_crossover",
+                "params", Map.of("fast_period", 10, "slow_period", 50),
+                "symbols", List.of("AAPL"),
+                "startDate", "2015-01-01",
+                "endDate", "2024-12-31",
+                "initialCapital", 100000,
+                "sweepParams", List.of("fast_period"));
+        JsonNode sweep = runToCompletion(body);
+        assertThat(sweep.get("positionFraction").isNull()).isTrue();
+        for (JsonNode cell : sweep.get("grid").get("cells")) {
+            assertThat(cell.has("metrics")).isTrue();
+        }
+    }
+
+    @Test
     void oversizedGridIsRejected() {
         // 2 params at 20 points each expands well past the 225-cell cap.
         Map<String, Object> body = Map.of(
