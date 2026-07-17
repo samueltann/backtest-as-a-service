@@ -187,6 +187,11 @@ public:
         return out;
     }
 
+    // Never holds more than top_k names regardless of universe size.
+    std::size_t max_concurrent_positions(std::size_t universe_size) const override {
+        return std::min(universe_size, static_cast<std::size_t>(top_k_));
+    }
+
 private:
     int lookback_;
     int top_k_;

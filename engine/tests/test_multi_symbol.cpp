@@ -115,6 +115,83 @@ TEST_CASE("basket shares capital and marks absent symbols to their last close") 
     std::remove(b.c_str());
 }
 
+TEST_CASE("auto position sizing equal-weights a basket") {
+    // No position_fraction in the config: two buy-and-hold symbols must each get
+    // 0.95/2 of equity, not first-in-map-order taking 95% and the second being
+    // cash-clamped to scraps.
+    auto a = write_csv("bt_ms_auto_a.csv", from_closes({10, 10, 20}));
+    auto b = write_csv("bt_ms_auto_b.csv", from_closes({10, 10, 10}));
+
+    Config c;
+    c.universe = {{"AAA", a}, {"BBB", b}};
+    c.strategy_id = "buy_hold";
+    c.strategy_params = json::object();
+    c.start_date = Date::parse("2024-01-01");
+    c.end_date = Date::parse("2024-12-31");
+    c.initial_capital = 10000.0;
+    // position_fraction deliberately unset -> auto = 0.95 / 2
+
+    json results = run_backtest(c);
+    REQUIRE(results["position_fraction"].get<double>() == Approx(0.475));
+
+    // 475 shares of each fill at 10 on day 2 (cash 500); AAA doubling on day 3
+    // proves the equal split: 500 + 475*20 + 475*10 = 14750. Under the old 0.95
+    // default AAA would grab 950 shares, BBB be clamped to 50, and day 3 = 19500.
+    const auto& curve = results["equity_curve"];
+    REQUIRE(curve[1][1].get<double>() == Approx(10000.0));
+    REQUIRE(curve[2][1].get<double>() == Approx(14750.0));
+    std::remove(a.c_str());
+    std::remove(b.c_str());
+}
+
+TEST_CASE("auto position sizing divides by top_k for cross-sectional momentum") {
+    auto x = write_csv("bt_ms_auto_x.csv", from_closes({10, 10, 10, 10, 10, 10, 10, 10}));
+    auto y = write_csv("bt_ms_auto_y.csv", from_closes({10, 10, 20, 20, 20, 20, 20, 20}));
+    auto z = write_csv("bt_ms_auto_z.csv", from_closes({10, 10, 10, 10, 30, 30, 30, 30}));
+
+    Config c;
+    c.universe = {{"X", x}, {"Y", y}, {"Z", z}};
+    c.strategy_id = "xs_momentum";
+    c.start_date = Date::parse("2024-01-01");
+    c.end_date = Date::parse("2024-12-31");
+    c.initial_capital = 100000.0;
+
+    SECTION("top_k=1 keeps the full single-position budget") {
+        c.strategy_params = {{"lookback", 2}, {"top_k", 1}};
+        REQUIRE(run_backtest(c)["position_fraction"].get<double>() == Approx(0.95));
+    }
+    SECTION("top_k=2 splits the budget across two concurrent holdings") {
+        c.strategy_params = {{"lookback", 2}, {"top_k", 2}};
+        REQUIRE(run_backtest(c)["position_fraction"].get<double>() == Approx(0.475));
+    }
+    SECTION("top_k beyond the universe size is capped at N") {
+        c.strategy_params = {{"lookback", 2}, {"top_k", 50}};
+        REQUIRE(run_backtest(c)["position_fraction"].get<double>() == Approx(0.95 / 3));
+    }
+    std::remove(x.c_str());
+    std::remove(y.c_str());
+    std::remove(z.c_str());
+}
+
+TEST_CASE("explicit position_fraction overrides auto sizing") {
+    // A 2-symbol basket would auto-size to 0.475; an explicit value must win.
+    auto a = write_csv("bt_ms_expl_a.csv", from_closes({10, 10, 10}));
+    auto b = write_csv("bt_ms_expl_b.csv", from_closes({10, 10, 10}));
+
+    Config c;
+    c.universe = {{"AAA", a}, {"BBB", b}};
+    c.strategy_id = "buy_hold";
+    c.strategy_params = json::object();
+    c.start_date = Date::parse("2024-01-01");
+    c.end_date = Date::parse("2024-12-31");
+    c.initial_capital = 10000.0;
+    c.position_fraction = 0.5;
+
+    REQUIRE(run_backtest(c)["position_fraction"].get<double>() == Approx(0.5));
+    std::remove(a.c_str());
+    std::remove(b.c_str());
+}
+
 TEST_CASE("cross-sectional momentum holds the top name and rotates as leadership changes") {
     // top_k=1, lookback=2 (2-bar return). X is flat (never positive momentum).
     // Y leads early, Z takes over mid-series, then all momentum decays.
@@ -198,6 +275,23 @@ TEST_CASE("from_json parses the symbols form") {
         REQUIRE(c.universe.size() == 1);
         REQUIRE(c.universe[0].first == "AAA");
         REQUIRE(c.universe[0].second == "a.csv");
+    }
+
+    SECTION("omitted position_fraction stays unset so the run auto-sizes") {
+        json j = {{"strategy", {{"id", "buy_hold"}, {"params", json::object()}}},
+                  {"symbols", json::array({{{"symbol", "AAA"}, {"data_file", "a.csv"}}})},
+                  {"start_date", "2024-01-01"}, {"end_date", "2024-12-31"}};
+        REQUIRE_FALSE(Config::from_json(j).position_fraction.has_value());
+    }
+
+    SECTION("explicit position_fraction is preserved") {
+        json j = {{"strategy", {{"id", "buy_hold"}, {"params", json::object()}}},
+                  {"symbols", json::array({{{"symbol", "AAA"}, {"data_file", "a.csv"}}})},
+                  {"start_date", "2024-01-01"}, {"end_date", "2024-12-31"},
+                  {"position_fraction", 0.6}};
+        Config c = Config::from_json(j);
+        REQUIRE(c.position_fraction.has_value());
+        REQUIRE(*c.position_fraction == Approx(0.6));
     }
 
     SECTION("from_json rejects a malformed date with EngineError") {

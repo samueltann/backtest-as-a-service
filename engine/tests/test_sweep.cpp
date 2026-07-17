@@ -123,6 +123,56 @@ TEST_CASE("an invalid parameter combination fails only its own cell") {
     std::remove(path.c_str());
 }
 
+TEST_CASE("sweeping top_k re-resolves auto position sizing per cell") {
+    // No position_fraction anywhere: each cell must size at 0.95 / its own top_k,
+    // so every cell has to match a standalone auto-sized run of the same params.
+    // If resolution happened once from the base config, the cell whose top_k
+    // differs from the base would mis-size its concurrent holdings and diverge.
+    auto x = write_csv("bt_sweep_topk_x.csv", from_closes({10, 10, 10, 10, 10, 10, 10, 10}));
+    auto y = write_csv("bt_sweep_topk_y.csv", from_closes({10, 10, 20, 20, 20, 20, 25, 25}));
+    auto z = write_csv("bt_sweep_topk_z.csv", from_closes({10, 10, 12, 12, 30, 30, 30, 30}));
+
+    json request = {{"strategy", {{"id", "xs_momentum"},
+                                  {"params", {{"lookback", 2}, {"top_k", 1}}}}},
+                    {"symbols", json::array({{{"symbol", "X"}, {"data_file", x}},
+                                             {{"symbol", "Y"}, {"data_file", y}},
+                                             {{"symbol", "Z"}, {"data_file", z}}})},
+                    {"start_date", "2024-01-01"},
+                    {"end_date", "2024-12-31"},
+                    {"initial_capital", 100000.0},
+                    {"sweep", {{"params", json::array({
+                        {{"name", "top_k"}, {"values", json::array({1, 2})}},
+                    })}}}};
+
+    json grid = run_sweep(request);
+    REQUIRE(grid["cells"].size() == 2);
+
+    for (const auto& cell : grid["cells"]) {
+        Config c;
+        c.universe = {{"X", x}, {"Y", y}, {"Z", z}};
+        c.strategy_id = "xs_momentum";
+        c.strategy_params = {{"lookback", 2}, {"top_k", cell["params"]["top_k"].get<int>()}};
+        c.start_date = Date::parse("2024-01-01");
+        c.end_date = Date::parse("2024-12-31");
+        c.initial_capital = 100000.0;
+        json single = run_backtest(c);
+
+        REQUIRE(cell["metrics"]["final_equity"].get<double>() ==
+                Approx(single["metrics"]["final_equity"].get<double>()));
+        REQUIRE(cell["metrics"]["num_trades"].get<int>() ==
+                single["metrics"]["num_trades"].get<int>());
+    }
+
+    // Sanity: the two cells genuinely trade differently (top_k=2 holds Y and Z
+    // concurrently), so the per-cell comparison above has teeth.
+    REQUIRE(grid["cells"][0]["metrics"]["final_equity"].get<double>() !=
+            Approx(grid["cells"][1]["metrics"]["final_equity"].get<double>()));
+
+    std::remove(x.c_str());
+    std::remove(y.c_str());
+    std::remove(z.c_str());
+}
+
 TEST_CASE("sweep rejects malformed requests") {
     auto path = write_csv("bt_sweep_bad.csv", from_closes(kCloses));
 
