@@ -167,4 +167,15 @@ TEST_CASE("invalid configs and data produce clear EngineError messages") {
                   {"start_date", "2024-12-31"}, {"end_date", "2024-01-01"}};
         REQUIRE_THROWS_AS(Config::from_json(j), EngineError);
     }
+    SECTION("config validation rejects a bad position_fraction") {
+        json j = {{"strategy", {{"id", "buy_hold"}, {"params", json::object()}}},
+                  {"symbols", json::array({{{"symbol", "X"}, {"data_file", "x.csv"}}})},
+                  {"start_date", "2024-01-01"}, {"end_date", "2024-12-31"}};
+        j["position_fraction"] = 0.0;      // auto is spelled by omission, not zero
+        REQUIRE_THROWS_AS(Config::from_json(j), EngineError);
+        j["position_fraction"] = 1.5;
+        REQUIRE_THROWS_AS(Config::from_json(j), EngineError);
+        j["position_fraction"] = "abc";
+        REQUIRE_THROWS_AS(Config::from_json(j), EngineError);
+    }
 }
