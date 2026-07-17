@@ -22,6 +22,9 @@ export default function NewBacktestPage() {
   const [initialCapital, setInitialCapital] = useState(100000)
   const [commissionBps, setCommissionBps] = useState(5)
   const [slippageBps, setSlippageBps] = useState(2)
+  // Per-position size as % of equity; blank = Auto, which omits the field so
+  // the engine splits equity equally across the strategy's concurrent positions.
+  const [positionSizePct, setPositionSizePct] = useState('')
   // Up to two params to "explore": instead of one run, sweep a grid of values
   // centered on the chosen ones and chart how the result moves.
   const [exploreParams, setExploreParams] = useState<string[]>([])
@@ -80,6 +83,13 @@ export default function NewBacktestPage() {
     )
   }
 
+  // Percent in the form, fraction on the wire (same convention as sweep width);
+  // undefined drops out of the JSON payload entirely.
+  const positionFraction =
+    positionSizePct.trim() === '' || Number.isNaN(Number(positionSizePct))
+      ? undefined
+      : Number(positionSizePct) / 100
+
   const submit = useMutation({
     mutationFn: () =>
       api.submitBacktest({
@@ -91,7 +101,7 @@ export default function NewBacktestPage() {
         initialCapital,
         commissionBps,
         slippageBps,
-        positionFraction: 0.95,
+        positionFraction,
       }),
     onSuccess: (job) => navigate(`/backtests/${job.id}`),
     onError: (err) => setError(err instanceof Error ? err.message : 'submission failed'),
@@ -108,7 +118,7 @@ export default function NewBacktestPage() {
         initialCapital,
         commissionBps,
         slippageBps,
-        positionFraction: 0.95,
+        positionFraction,
         sweepParams: exploreParams,
         points,
         width: width / 100,
@@ -270,7 +280,7 @@ export default function NewBacktestPage() {
           <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">
             Capital & costs
           </h2>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <label className="mb-1 block text-sm text-slate-400">Initial capital ($)</label>
               <input
@@ -303,6 +313,21 @@ export default function NewBacktestPage() {
                 step={0.5}
                 value={slippageBps}
                 onChange={(e) => setSlippageBps(Number(e.target.value))}
+                className={inputClass}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm text-slate-400">
+                Position size (%) <span className="text-xs text-slate-600">(blank = equal weight)</span>
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                step={1}
+                value={positionSizePct}
+                onChange={(e) => setPositionSizePct(e.target.value)}
+                placeholder="Auto"
                 className={inputClass}
               />
             </div>

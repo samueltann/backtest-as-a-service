@@ -63,7 +63,9 @@ export default function SweepResultPage() {
         initialCapital: sweep!.initialCapital,
         commissionBps: sweep!.commissionBps,
         slippageBps: sweep!.slippageBps,
-        positionFraction: sweep!.positionFraction,
+        // An auto-sized sweep (null) drills into an auto-sized backtest, which
+        // re-resolves to the same fraction for the same params.
+        positionFraction: sweep!.positionFraction ?? undefined,
       }),
     onSuccess: (job) => navigate(`/backtests/${job.id}`),
   })
