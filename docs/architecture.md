@@ -44,12 +44,12 @@ On startup, jobs found `QUEUED`/`RUNNING` are marked `FAILED` ("server restarted
 Single-threaded event loop over a FIFO queue. Per time step, in order:
 
 1. **Fills first** — orders queued on the previous bar fill at this bar's open (`SimulatedExecutionHandler::on_new_bar`), per symbol, with slippage applied against the trader and commission in bps of notional.
-2. **MarketEvent** — the strategy sees the bar, or a time slice across the universe for multi-symbol runs, updates its indicators, and may emit a `SignalEvent` (Long/Exit, stamped with a symbol); the portfolio sizes it into an `OrderEvent` (fixed fraction of equity at the signal close, long-only); the execution handler queues it for that symbol's *next* bar.
+2. **MarketEvent** — the strategy sees the bar, or a time slice across the universe for multi-symbol runs, updates its indicators, and may emit a `SignalEvent` (Long/Exit, stamped with a symbol); the portfolio sizes it into an `OrderEvent` (fixed fraction of equity at the signal close, long-only); the execution handler queues it for that symbol's *next* bar. The fraction is `position_fraction` when the config gives one; otherwise it is auto-derived as `0.95 / max concurrent positions` reported by the strategy (universe size for baskets, `min(top_k, N)` for `xs_momentum`), so multi-symbol runs are equal-weight by default.
 3. **Mark to market** — portfolio equity (cash + Σ position × close, carrying absent symbols at their last close) is recorded.
 
 Components: `MultiCsvDataHandler` (date-merged universe slices, chronological), `Strategy` + factory (6 built-ins incl. the cross-sectional `xs_momentum`; classic strategies run one instance per symbol via a basket wrapper; parameter schemas and `min_symbols`/`max_symbols` exported via `--list-strategies`), `Portfolio` (cash/positions/equity curve/round-trip trade log tagged by symbol, affordability-clamped fills), `SimulatedExecutionHandler`, `MetricsCalculator` (portfolio-level CAGR by calendar time, annualized Sharpe/Sortino, max drawdown + duration, win rate, profit factor).
 
-CLI contract: `backtest-engine --config <json> [--output <json>]`; errors go to stderr as `{"error": "..."}` with exit 1. Dependencies are vendored (nlohmann/json, Catch2) — a C++20 compiler and CMake are the only requirements.
+CLI contract: `backtest-engine --config <json> [--output <json>]`; errors go to stderr as `{"error": "..."}` with exit 1. The results document echoes the effective `position_fraction` the run used, whether explicit or auto-derived. Dependencies are vendored (nlohmann/json, Catch2) — a C++20 compiler and CMake are the only requirements.
 
 ## Backend (`backend/`)
 
