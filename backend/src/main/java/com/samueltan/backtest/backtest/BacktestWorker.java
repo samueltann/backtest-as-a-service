@@ -91,7 +91,11 @@ public class BacktestWorker {
         config.put("initial_capital", job.getInitialCapital());
         config.put("commission_bps", job.getCommissionBps());
         config.put("slippage_bps", job.getSlippageBps());
-        config.put("position_fraction", job.getPositionFraction());
+        // Omitted (not null) when unset: the engine auto-sizes equal-weight only
+        // when the key is absent from config.json.
+        if (job.getPositionFraction() != null) {
+            config.put("position_fraction", job.getPositionFraction());
+        }
         return config;
     }
 }

@@ -38,7 +38,9 @@ public class BacktestJob {
     private double initialCapital;
     private double commissionBps;
     private double slippageBps;
-    private double positionFraction;
+
+    /** Null => the engine auto-sizes equal-weight (position_fraction omitted from config.json). */
+    private Double positionFraction;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -59,7 +61,7 @@ public class BacktestJob {
 
     public BacktestJob(UUID id, String strategyId, String paramsJson, String symbolsJson,
                        LocalDate startDate, LocalDate endDate, double initialCapital,
-                       double commissionBps, double slippageBps, double positionFraction) {
+                       double commissionBps, double slippageBps, Double positionFraction) {
         this.id = id;
         this.strategyId = strategyId;
         this.paramsJson = paramsJson;
@@ -99,7 +101,7 @@ public class BacktestJob {
     public double getInitialCapital() { return initialCapital; }
     public double getCommissionBps() { return commissionBps; }
     public double getSlippageBps() { return slippageBps; }
-    public double getPositionFraction() { return positionFraction; }
+    public Double getPositionFraction() { return positionFraction; }
     public JobStatus getStatus() { return status; }
     public String getErrorMessage() { return errorMessage; }
     public Instant getCreatedAt() { return createdAt; }

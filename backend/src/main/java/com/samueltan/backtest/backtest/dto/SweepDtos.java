@@ -28,7 +28,7 @@ public final class SweepDtos {
             double initialCapital,
             double commissionBps,
             double slippageBps,
-            double positionFraction,
+            Double positionFraction,
             List<String> sweepParams,
             JobStatus status,
             String errorMessage,

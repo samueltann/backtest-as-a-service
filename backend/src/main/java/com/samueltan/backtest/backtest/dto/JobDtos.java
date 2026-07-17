@@ -50,7 +50,7 @@ public final class JobDtos {
             double initialCapital,
             double commissionBps,
             double slippageBps,
-            double positionFraction,
+            Double positionFraction,
             JobStatus status,
             String errorMessage,
             Instant createdAt,
