@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <memory>
@@ -43,6 +44,15 @@ class Strategy {
 public:
     virtual ~Strategy() = default;
     virtual std::vector<SignalEvent> on_slice(const TimeSlice& slice) = 0;
+
+    // Upper bound on how many positions this strategy can hold at once in a
+    // universe of the given size. Drives auto position sizing: when the config
+    // omits position_fraction, each concurrent position gets an equal share of
+    // the equity budget. Default: every symbol held simultaneously, which is
+    // exact for BasketStrategy.
+    virtual std::size_t max_concurrent_positions(std::size_t universe_size) const {
+        return universe_size;
+    }
 };
 
 // Runs an independent SingleSymbolStrategy instance per symbol, created lazily
