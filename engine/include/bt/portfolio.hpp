@@ -30,8 +30,10 @@ struct EquityPoint {
 
 // Tracks shared cash, per-symbol positions, the combined equity curve, and the
 // trade log. Long-only. Sizes each order as a fixed fraction of current total
-// equity (position_fraction), valued at the signal bar's close for that symbol;
-// for an equal-weight basket of N symbols, set position_fraction ~= 1/N.
+// equity (position_fraction), valued at the signal bar's close for that symbol.
+// Callers normally omit position_fraction from the config and let run_backtest
+// derive an equal-weight fraction from the strategy's max_concurrent_positions;
+// an explicit value overrides that.
 class Portfolio {
 public:
     Portfolio(double initial_capital, double position_fraction);

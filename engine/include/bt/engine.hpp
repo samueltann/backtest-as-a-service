@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -26,14 +27,18 @@ struct Config {
     double initial_capital = 100000.0;
     double commission_bps = 0.0;
     double slippage_bps = 0.0;
-    double position_fraction = 0.95;
+    // Absent => run_backtest auto-sizes equal-weight across the strategy's
+    // max concurrent positions; present => used as-is, validated in (0, 1].
+    std::optional<double> position_fraction;
 
     static Config from_json(const nlohmann::json& j);
 };
 
 // Runs the full event loop and returns the results document:
-// { "symbols": [...], "strategy": {...}, "metrics": {...},
-//   "equity_curve": [[date, equity], ...], "trades": [...] }
+// { "symbols": [...], "strategy": {...}, "position_fraction": <effective>,
+//   "metrics": {...}, "equity_curve": [[date, equity], ...], "trades": [...] }
+// position_fraction echoes the fraction the run actually used, whether it was
+// given explicitly or auto-derived.
 nlohmann::json run_backtest(const Config& config);
 
 // Runs the event loop against an already-loaded universe. The handler is rewound

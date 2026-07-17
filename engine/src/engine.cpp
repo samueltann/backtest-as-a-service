@@ -1,5 +1,7 @@
 #include "bt/engine.hpp"
 
+#include <algorithm>
+#include <cstddef>
 #include <utility>
 #include <vector>
 
@@ -22,6 +24,11 @@ struct overloaded : Ts... {
 };
 template <class... Ts>
 overloaded(Ts...) -> overloaded<Ts...>;
+
+// Equity budget auto sizing spreads across concurrent positions. Matches the
+// historical single-symbol default, leaving ~5% cash headroom so fills that gap
+// up from the sizing close aren't clamped to zero.
+constexpr double kEquityBudget = 0.95;
 
 Date parse_config_date(const std::string& s, const char* field) {
     try {
@@ -50,7 +57,8 @@ Config Config::from_json(const json& j) {
         c.initial_capital = j.value("initial_capital", 100000.0);
         c.commission_bps = j.value("commission_bps", 0.0);
         c.slippage_bps = j.value("slippage_bps", 0.0);
-        c.position_fraction = j.value("position_fraction", 0.95);
+        if (j.contains("position_fraction"))
+            c.position_fraction = j.at("position_fraction").get<double>();
     } catch (const json::exception& e) {
         throw EngineError(std::string("invalid config: ") + e.what());
     }
@@ -60,7 +68,7 @@ Config Config::from_json(const json& j) {
     c.end_date = parse_config_date(end_str, "end_date");
     if (c.start_date >= c.end_date) throw EngineError("start_date must be before end_date");
     if (c.initial_capital <= 0.0) throw EngineError("initial_capital must be positive");
-    if (c.position_fraction <= 0.0 || c.position_fraction > 1.0)
+    if (c.position_fraction && (*c.position_fraction <= 0.0 || *c.position_fraction > 1.0))
         throw EngineError("position_fraction must be in (0, 1]");
     if (c.commission_bps < 0.0 || c.slippage_bps < 0.0)
         throw EngineError("commission_bps and slippage_bps must be non-negative");
@@ -80,7 +88,13 @@ json run_backtest(const Config& config, MultiCsvDataHandler& data) {
 
     data.reset();  // replay from the start (a no-op on a fresh handler)
     auto strategy = make_strategy(config.strategy_id, config.strategy_params);
-    Portfolio portfolio(config.initial_capital, config.position_fraction);
+
+    // Resolve sizing here rather than at config parse: the strategy's concurrency
+    // can depend on its params (xs_momentum's top_k), which sweeps vary per cell.
+    const double position_fraction = config.position_fraction.value_or(
+        kEquityBudget / static_cast<double>(std::max<std::size_t>(
+                            1, strategy->max_concurrent_positions(universe.size()))));
+    Portfolio portfolio(config.initial_capital, position_fraction);
     SimulatedExecutionHandler execution(config.commission_bps, config.slippage_bps);
     EventQueue queue;
 
@@ -142,6 +156,7 @@ json run_backtest(const Config& config, MultiCsvDataHandler& data) {
 
     json results = {{"symbols", symbols},
                     {"strategy", {{"id", config.strategy_id}, {"params", config.strategy_params}}},
+                    {"position_fraction", position_fraction},
                     {"metrics", metrics_to_json(metrics)},
                     {"equity_curve", equity},
                     {"trades", trades}};
