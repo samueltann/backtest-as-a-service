@@ -56,6 +56,9 @@ export interface Trade {
 export interface BacktestResults {
   symbols: string[]
   strategy: { id: string; params: Record<string, number> }
+  // Effective fraction the engine used (explicit or auto-derived). Absent on
+  // results stored before the engine echoed it.
+  position_fraction?: number
   metrics: Metrics
   equity_curve: [string, number][]
   trades: Trade[]
@@ -97,7 +100,7 @@ export interface JobDetail {
   initialCapital: number
   commissionBps: number
   slippageBps: number
-  positionFraction: number
+  positionFraction: number | null
   status: JobStatus
   errorMessage: string | null
   createdAt: string
@@ -120,7 +123,9 @@ export interface BacktestRequest {
   initialCapital: number
   commissionBps: number
   slippageBps: number
-  positionFraction: number
+  // Omit for auto sizing: the engine splits equity equally across the
+  // strategy's concurrent positions.
+  positionFraction?: number
 }
 
 // --- Parameter sweep (1-2 params explored around the selected values) ---------
@@ -156,7 +161,7 @@ export interface SweepDetail {
   initialCapital: number
   commissionBps: number
   slippageBps: number
-  positionFraction: number
+  positionFraction: number | null
   sweepParams: string[]
   status: JobStatus
   errorMessage: string | null
@@ -175,7 +180,8 @@ export interface SweepRequest {
   initialCapital: number
   commissionBps: number
   slippageBps: number
-  positionFraction: number
+  // Omit for auto sizing (see BacktestRequest).
+  positionFraction?: number
   sweepParams: string[]
   points?: number
   width?: number

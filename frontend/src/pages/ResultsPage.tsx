@@ -59,6 +59,14 @@ export default function ResultsPage() {
             {job.startDate} → {job.endDate} · {money(job.initialCapital)} ·{' '}
             {Object.entries(job.params).map(([k, v]) => `${k}=${v}`).join(', ') || 'no params'} ·{' '}
             {job.commissionBps}bps comm, {job.slippageBps}bps slip
+            {/* Effective per-position size the engine used; guarded because
+                results stored before the engine echoed it lack the field. */}
+            {job.results?.position_fraction != null && (
+              <>
+                {' '}· {pct(job.results.position_fraction, 0)} per position
+                {job.positionFraction == null && ' (auto)'}
+              </>
+            )}
           </p>
         </div>
         <StatusBadge status={job.status} />
